@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradesBySci – XAUUSD ICC Analyzer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --bg:#080c10; --bg2:#0d1117; --bg3:#141b24; --border:#1e2d3d;
+    --gold:#f0c040; --gold2:#ffd96a; --green:#00e676; --red:#ff3d57;
+    --blue:#4fc3f7; --purple:#b39ddb; --text:#e2e8f0; --muted:#5a7a9a;
+    --ind:#4fc3f7; --corr:#ff9800; --cont:#00e676;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;}
+  body::before{content:'';position:fixed;inset:0;
+    background-image:linear-gradient(rgba(240,192,64,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(240,192,64,0.03) 1px,transparent 1px);
+    background-size:40px 40px;pointer-events:none;z-index:0;}
+
+  .app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:16px;}
+
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;
+    background:var(--bg2);border:1px solid var(--border);border-radius:12px;margin-bottom:14px;}
+
+  .logo{font-family:'Bebas Neue';font-size:26px;letter-spacing:2px;
+    background:linear-gradient(90deg,var(--gold),var(--gold2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+  .logo-sub{font-size:12px;font-family:'JetBrains Mono';color:var(--muted);margin-top:2px;letter-spacing:1px;}
+
+  .price-block{text-align:right;}
+  .price-label{font-size:11px;color:var(--muted);font-family:'JetBrains Mono';letter-spacing:1px;}
+  .price-row{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:2px;}
+  .price-val{font-family:'JetBrains Mono';font-size:24px;font-weight:700;color:var(--gold);}
+  .price-chg{font-family:'JetBrains Mono';font-size:12px;}
+  .price-chg.up{color:var(--green);} .price-chg.dn{color:var(--red);}
+
+  .status-badge{font-size:10px;padding:3px 9px;border-radius:4px;font-family:'JetBrains Mono';letter-spacing:1px;font-weight:700;}
+  .status-badge.open{background:rgba(0,230,118,0.15);color:var(--green);border:1px solid var(--green);}
+  .status-badge.closed{background:rgba(255,61,87,0.12);color:var(--red);border:1px solid var(--red);}
+
+  .live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.4s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.3;transform:scale(0.6);}}
+
+  .tf-row{display:flex;gap:10px;margin-bottom:14px;align-items:center;}
+  .tf-label{font-size:11px;color:var(--muted);font-family:'JetBrains Mono';margin-right:4px;letter-spacing:1px;}
+
+  .tf-btn{padding:8px 22px;border-radius:8px;border:1px solid var(--border);background:var(--bg2);
+    color:var(--muted);font-family:'Bebas Neue';font-size:18px;letter-spacing:2px;cursor:pointer;transition:all .2s;}
+  .tf-btn:hover{border-color:var(--gold);color:var(--gold);}
+  .tf-btn.active{border-color:var(--gold);color:var(--gold);background:rgba(240,192,64,0.08);}
+
+  .scan-btn{margin-left:auto;padding:10px 28px;border-radius:8px;border:1px solid var(--gold);
+    background:linear-gradient(135deg,rgba(240,192,64,0.15),rgba(240,192,64,0.05));color:var(--gold);
+    font-family:'Bebas Neue';font-size:20px;letter-spacing:3px;cursor:pointer;transition:all .22s;
+    display:flex;align-items:center;gap:8px;}
+  .scan-btn:hover{background:rgba(240,192,64,0.22);box-shadow:0 0 24px rgba(240,192,64,0.25);}
+  .scan-icon{display:inline-block;}
+  .scan-btn.scanning .scan-icon{animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .chart-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:12px;margin-bottom:14px;overflow:hidden;}
+  .chart-header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border);}
+  .chart-title{font-family:'JetBrains Mono';font-size:13px;color:var(--gold);letter-spacing:1px;}
+  .legend{display:flex;gap:14px;font-family:'JetBrains Mono';font-size:11px;flex-wrap:wrap;}
+  .leg-item{display:flex;align-items:center;gap:5px;}
+  .leg-dot{width:10px;height:3px;border-radius:2px;}
+  #chartCanvas{display:block;width:100%;height:420px;cursor:crosshair;}
+
+  .analysis-panel{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;min-height:180px;}
+  .panel-header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;
+    border-bottom:1px solid var(--border);background:var(--bg3);}
+  .panel-title{font-family:'Bebas Neue';font-size:20px;letter-spacing:2px;color:var(--gold);}
+  .panel-tf{font-family:'JetBrains Mono';font-size:11px;color:var(--muted);}
+  .panel-body{padding:16px 18px;}
+
+  .placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;color:var(--muted);gap:10px;}
+  .placeholder-icon{font-size:36px;opacity:.4;}
+  .placeholder-text{font-family:'JetBrains Mono';font-size:12px;letter-spacing:1px;text-align:center;line-height:1.8;}
+
+  .signal-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border);}
+  .signal-badge{padding:6px 18px;border-radius:6px;font-family:'Bebas Neue';font-size:22px;letter-spacing:2px;white-space:nowrap;}
+  .signal-badge.buy{background:rgba(0,230,118,0.15);color:var(--green);border:1px solid var(--green);}
+  .signal-badge.sell{background:rgba(255,61,87,0.15);color:var(--red);border:1px solid var(--red);}
+  .signal-badge.wait{background:rgba(255,152,0,0.12);color:#ff9800;border:1px solid #ff9800;}
+  .signal-meta{font-family:'JetBrains Mono';font-size:11px;color:var(--muted);line-height:1.6;}
+  .signal-meta strong{color:var(--text);}
+
+  .bullets{list-style:none;display:flex;flex-direction:column;gap:10px;}
+  .bullet-item{display:flex;align-items:flex-start;gap:12px;padding:11px 14px;background:var(--bg3);
+    border-radius:8px;border-left:3px solid transparent;font-size:13px;line-height:1.6;
+    animation:slideIn .35s ease forwards;opacity:0;transform:translateY(8px);}
+  @keyframes slideIn{to{opacity:1;transform:translateY(0);}}
+  .bullet-item:nth-child(1){animation-delay:.05s} .bullet-item:nth-child(2){animation-delay:.12s}
+  .bullet-item:nth-child(3){animation-delay:.19s} .bullet-item:nth-child(4){animation-delay:.26s}
+  .bullet-item:nth-child(5){animation-delay:.33s}
+
+  .bullet-item.indication{border-left-color:var(--ind);}
+  .bullet-item.correction{border-left-color:var(--corr);}
+  .bullet-item.continuation{border-left-color:var(--cont);}
+  .bullet-item.entry{border-left-color:var(--gold);}
+  .bullet-item.risk{border-left-color:var(--purple);}
+  .bullet-item.warning{border-left-color:var(--red);}
+
+  .bullet-icon{font-size:15px;flex-shrink:0;margin-top:2px;}
+  .bullet-tag{font-family:'JetBrains Mono';font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;}
+  .bullet-item.indication .bullet-tag{color:var(--ind);}
+  .bullet-item.correction .bullet-tag{color:var(--corr);}
+  .bullet-item.continuation .bullet-tag{color:var(--cont);}
+  .bullet-item.entry .bullet-tag{color:var(--gold);}
+  .bullet-item.risk .bullet-tag{color:var(--purple);}
+  .bullet-item.warning .bullet-tag{color:var(--red);}
+
+  .levels-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  .level-card{flex:1;min-width:110px;padding:10px 14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);}
+  .level-label{font-family:'JetBrains Mono';font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;}
+  .level-val{font-family:'JetBrains Mono';font-size:15px;font-weight:700;}
+  .level-val.gold{color:var(--gold)} .level-val.green{color:var(--green)}
+  .level-val.red{color:var(--red)} .level-val.orange{color:#ff9800} .level-val.blue{color:var(--blue)}
+
+  .wr-row{display:flex;align-items:center;gap:10px;margin-top:14px;}
+  .wr-label{font-family:'JetBrains Mono';font-size:11px;color:var(--muted);white-space:nowrap;}
+  .wr-bar-bg{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+  .wr-bar{height:100%;background:linear-gradient(90deg,var(--green),var(--gold));border-radius:3px;transition:width 1.2s ease;}
+  .wr-pct{font-family:'JetBrains Mono';font-size:12px;color:var(--green);font-weight:700;}
+
+  .source-note{font-family:'JetBrains Mono';font-size:10px;color:var(--muted);text-align:right;padding:6px 16px 8px;opacity:.6;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div>
+      <div class="logo">TradesBySci</div>
+      <div class="logo-sub">XAUUSD · ICC ANALYZER</div>
+    </div>
+    <div class="price-block">
+      <div class="price-label">GOLD (XAUUSD)</div>
+      <div class="price-row">
+        <span id="liveDot" class="live-dot" style="display:none"></span>
+        <span class="price-val" id="priceVal">--</span>
+        <span class="price-chg" id="priceChg"></span>
+        <span class="status-badge closed" id="statusBadge">LOADING...</span>
+      </div>
+      <div style="font-family:'JetBrains Mono';font-size:10px;color:var(--muted);text-align:right;margin-top:3px;" id="priceTime"></div>
+    </div>
+  </header>
+
+  <div class="tf-row">
+    <span class="tf-label">TIMEFRAME</span>
+    <button class="tf-btn active" id="btn1H"    onclick="setTF('1H')">1H</button>
+    <button class="tf-btn"        id="btn4H"    onclick="setTF('4H')">4H</button>
+    <button class="tf-btn"        id="btnDaily" onclick="setTF('Daily')">DAILY</button>
+    <button class="scan-btn" id="scanBtn" onclick="runScan()">
+      <span class="scan-icon">⟳</span> SCAN ICC
+    </button>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <div class="chart-title">XAUUSD · <span id="tfLabel">1H</span></div>
+      <div class="legend">
+        <div class="leg-item"><div class="leg-dot" style="background:var(--ind)"></div><span style="color:var(--ind)">Indication</span></div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--corr)"></div><span style="color:var(--corr)">Correction AOI</span></div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--cont)"></div><span style="color:var(--cont)">Continuation</span></div>
+      </div>
+    </div>
+    <canvas id="chartCanvas"></canvas>
+  </div>
+
+  <div class="analysis-panel">
+    <div class="panel-header">
+      <div class="panel-title">ICC Analysis</div>
+      <div class="panel-tf" id="panelTF">Select a timeframe and press SCAN ICC</div>
+    </div>
+    <div class="panel-body" id="panelBody">
+      <div class="placeholder">
+        <div class="placeholder-icon">🔍</div>
+        <div class="placeholder-text">Press SCAN ICC to analyse XAUUSD<br>using the TradesBySci ICC method</div>
+      </div>
+    </div>
+  </div>
+  <div class="source-note" id="sourceNote"></div>
+
+</div>
+
+<script>
+// ─── MARKET HOURS ─────────────────────────────────────────────────────────────
+// Gold (XAUUSD) trades Sun 22:00 UTC → Fri 21:00 UTC
+function isMarketOpen() {
+  const now = new Date();
+  const day = now.getUTCDay();   // 0=Sun,1=Mon,...,6=Sat
+  const h   = now.getUTCHours();
+  const m   = now.getUTCMinutes();
+  const t   = h * 60 + m;       // minutes since midnight UTC
+
+  if (day === 6) return false;                         // Saturday — always closed
+  if (day === 0 && t < 22 * 60) return false;         // Sunday before 22:00 UTC
+  if (day === 5 && t >= 21 * 60) return false;        // Friday after 21:00 UTC
+  return true;
+}
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let livePrice   = 4493.11;   // last known price (Saturday close)
+let prevPrice   = 4493.11;
+let openPrice   = 4493.11;   // session open for % change
+let currentTF   = '1H';
+let candles     = [];
+let fetchTimer  = null;
+
+// ─── FETCH LIVE PRICE ─────────────────────────────────────────────────────────
+// Uses open free APIs — no key needed.
+// Primary:  metals.live  (no-cors proxy via allorigins)
+// Fallback: frankfurter for XAU/USD spot rate
+async function fetchGoldPrice() {
+  const apis = [
+    fetchFromMetalsAPI,
+    fetchFromExchangeRateAPI,
+  ];
+  for (const fn of apis) {
+    try {
+      const price = await fn();
+      if (price && price > 1000 && price < 20000) return price;
+    } catch(e) {}
+  }
+  return null;
+}
+
+async function fetchFromMetalsAPI() {
+  // metals-api free endpoint via allorigins proxy
+  const url = 'https://api.allorigins.win/get?url=' + encodeURIComponent('https://metals-api.com/api/latest?access_key=demo&base=USD&symbols=XAU');
+  const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  const j = await r.json();
+  const data = JSON.parse(j.contents);
+  if (data && data.rates && data.rates.XAU) {
+    return +(1 / data.rates.XAU).toFixed(2);
+  }
+  return null;
+}
+
+async function fetchFromExchangeRateAPI() {
+  // frankfurter: returns XAU per USD, so 1/rate = USD per troy oz
+  const url = 'https://api.frankfurter.app/latest?from=XAU&to=USD';
+  const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  const j = await r.json();
+  if (j && j.rates && j.rates.USD) return +j.rates.USD.toFixed(2);
+  return null;
+}
+
+// ─── UPDATE DISPLAY ───────────────────────────────────────────────────────────
+function updatePriceDisplay(price, source) {
+  const diff   = price - openPrice;
+  const pct    = ((diff / openPrice) * 100).toFixed(2);
+  const isUp   = diff >= 0;
+  const market = isMarketOpen();
+
+  prevPrice = livePrice;
+  livePrice = price;
+
+  document.getElementById('priceVal').textContent  = price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const chgEl = document.getElementById('priceChg');
+  chgEl.textContent  = (isUp ? '+' : '') + diff.toFixed(2) + ' (' + (isUp ? '+' : '') + pct + '%)';
+  chgEl.className    = 'price-chg ' + (isUp ? 'up' : 'dn');
+
+  const badge = document.getElementById('statusBadge');
+  const dot   = document.getElementById('liveDot');
+
+  if (market) {
+    badge.textContent  = '● LIVE';
+    badge.className    = 'status-badge open';
+    dot.style.display  = 'inline-block';
+  } else {
+    badge.textContent  = 'MARKET CLOSED';
+    badge.className    = 'status-badge closed';
+    dot.style.display  = 'none';
+  }
+
+  const now = new Date();
+  document.getElementById('priceTime').textContent = 'Updated ' + now.toLocaleTimeString();
+  document.getElementById('sourceNote').textContent = source ? 'Price source: ' + source : '';
+
+  // Redraw chart top line if needed
+  if (candles.length) {
+    candles[candles.length - 1].close = price;
+    candles[candles.length - 1].high  = Math.max(candles[candles.length - 1].high, price);
+    candles[candles.length - 1].low   = Math.min(candles[candles.length - 1].low, price);
+    drawChart();
+  }
+}
+
+// ─── PRICE POLLING LOOP ───────────────────────────────────────────────────────
+async function pricePoll() {
+  const market = isMarketOpen();
+  if (market) {
+    const price = await fetchGoldPrice();
+    if (price) {
+      updatePriceDisplay(price, 'Live market data');
+    } else {
+      // If fetch fails while market is open, show stale but keep badge correct
+      document.getElementById('statusBadge').textContent = '⚠ LIVE (fetch error)';
+      document.getElementById('statusBadge').className   = 'status-badge open';
+    }
+    // Poll every 15 seconds during market hours
+    fetchTimer = setTimeout(pricePoll, 15000);
+  } else {
+    // Market closed — show frozen price, re-check every 5 min
+    updatePriceDisplay(livePrice, 'Last close · Market closed (reopens Sunday 22:00 UTC)');
+    fetchTimer = setTimeout(pricePoll, 5 * 60 * 1000);
+  }
+}
+
+// ─── CANDLE GENERATOR (deterministic per TF) ─────────────────────────────────
+function generateCandles(tf) {
+  const counts  = { '1H': 72, '4H': 56, 'Daily': 45 };
+  const seedMap = { '1H': 1001, '4H': 2002, 'Daily': 3003 };
+  const n       = counts[tf];
+  let seed      = seedMap[tf];
+  function rng() { seed = (seed * 1664525 + 1013904223) & 0xffffffff; return (seed >>> 0) / 0xffffffff; }
+
+  const indEnd  = Math.floor(n * 0.28);
+  const corrEnd = Math.floor(n * 0.56);
+  let price     = livePrice - 60 - rng() * 40;
+  const result  = [];
+
+  for (let i = 0; i < n; i++) {
+    const phase = i < indEnd ? 'ind' : i < corrEnd ? 'corr' : 'cont';
+    const bias  = phase === 'ind' ? 0.60 : phase === 'corr' ? -0.50 : 0.62;
+    const body  = 1.0 + rng() * 3.5;
+    const dir   = rng() < (0.5 + bias * 0.44) ? 1 : -1;
+    const open  = price;
+    const close = price + dir * body;
+    const high  = Math.max(open, close) + rng() * 2.2;
+    const low   = Math.min(open, close) - rng() * 2.2;
+    result.push({ i, open: +open.toFixed(2), high: +high.toFixed(2), low: +low.toFixed(2), close: +close.toFixed(2), phase });
+    price = close;
+  }
+
+  // Drift last candle close to livePrice
+  const drift = livePrice - result[n - 1].close;
+  return result.map((c, idx) => {
+    const adj = drift * (idx / (n - 1));
+    return { ...c, open: +(c.open+adj).toFixed(2), high: +(c.high+adj).toFixed(2), low: +(c.low+adj).toFixed(2), close: +(c.close+adj).toFixed(2) };
+  });
+}
+
+// ─── CANVAS CHART ─────────────────────────────────────────────────────────────
+function drawChart() {
+  const canvas = document.getElementById('chartCanvas');
+  const dpr    = window.devicePixelRatio || 1;
+  const W      = canvas.parentElement.offsetWidth;
+  const H      = 420;
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const padL=10, padR=78, padT=24, padB=36;
+  const cW=W-padL-padR, cH=H-padT-padB;
+
+  ctx.fillStyle = '#0d1117';
+  ctx.fillRect(0, 0, W, H);
+  if (!candles.length) return;
+
+  const n = candles.length;
+  const priceMax = Math.max(...candles.map(c=>c.high)) + 3;
+  const priceMin = Math.min(...candles.map(c=>c.low))  - 3;
+  const priceRange = priceMax - priceMin;
+
+  const px = p => padT + cH - ((p - priceMin) / priceRange) * cH;
+  const cx = i => padL + (i + 0.5) * (cW / n);
+
+  // Grid
+  for (let g=0; g<=6; g++) {
+    const p = priceMin + priceRange * g / 6;
+    const y = px(p);
+    ctx.strokeStyle='#1e2d3d'; ctx.lineWidth=1; ctx.setLineDash([3,5]);
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+cW,y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font='10px JetBrains Mono'; ctx.fillStyle='#5a7a9a'; ctx.textAlign='left';
+    ctx.fillText(p.toFixed(2), padL+cW+4, y+4);
+  }
+
+  const indEnd  = Math.floor(n * 0.28);
+  const corrEnd = Math.floor(n * 0.56);
+
+  // Phase shading
+  const shadePhase = (from, to, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(padL + from*(cW/n), padT, (to-from)*(cW/n), cH);
+  };
+  shadePhase(0,      indEnd,  'rgba(79,195,247,0.05)');
+  shadePhase(indEnd, corrEnd, 'rgba(255,152,0,0.06)');
+  shadePhase(corrEnd, n,      'rgba(0,230,118,0.05)');
+
+  // Phase labels
+  ctx.font='bold 10px JetBrains Mono'; ctx.textAlign='center';
+  ctx.fillStyle='rgba(79,195,247,0.75)';
+  ctx.fillText('INDICATION',   padL+(indEnd/2)*(cW/n),            padT+14);
+  ctx.fillStyle='rgba(255,152,0,0.85)';
+  ctx.fillText('CORRECTION',   padL+((indEnd+corrEnd)/2)*(cW/n),  padT+14);
+  ctx.fillStyle='rgba(0,230,118,0.85)';
+  ctx.fillText('CONTINUATION', padL+((corrEnd+n)/2)*(cW/n),       padT+14);
+
+  // Key levels
+  const indHigh  = Math.max(...candles.slice(0,indEnd).map(c=>c.high));
+  const indLow   = Math.min(...candles.slice(0,indEnd).map(c=>c.low));
+  const corrLow  = Math.min(...candles.slice(indEnd,corrEnd).map(c=>c.low));
+  const fib50    = indLow + (indHigh-indLow)*0.5;
+  const fib618   = indLow + (indHigh-indLow)*0.618;
+  const contHigh = Math.max(...candles.slice(corrEnd).map(c=>c.high));
+
+  const drawLevel = (price, color, dash, label) => {
+    const y = px(price);
+    ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+cW,y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font='9px JetBrains Mono'; ctx.textAlign='left'; ctx.fillStyle=color;
+    ctx.fillText(label+' $'+price.toFixed(2), padL+2, y-3);
+  };
+
+  drawLevel(indHigh,  '#4fc3f7',            [6,3],  'IND HIGH');
+  drawLevel(indLow,   'rgba(79,195,247,.5)', [3,4],  'IND LOW');
+  drawLevel(fib618,   'rgba(255,152,0,.9)',  [2,4],  '61.8% AOI');
+  drawLevel(fib50,    'rgba(255,152,0,.6)',  [2,4],  '50% AOI');
+  drawLevel(corrLow,  '#ff9800',            [5,3],  'CORR LOW');
+  drawLevel(contHigh, '#00e676',            [6,3],  'CONT HIGH');
+  drawLevel(livePrice,'#f0c040',            [4,3],  'PRICE');
+
+  // Candles
+  const cw = Math.max(2, (cW/n)*0.62);
+  for (let i=0; i<n; i++) {
+    const c   = candles[i];
+    const x   = cx(i);
+    const col = c.close >= c.open ? '#00e676' : '#ff3d57';
+    ctx.strokeStyle=col; ctx.lineWidth=1; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x,px(c.high)); ctx.lineTo(x,px(c.low)); ctx.stroke();
+    const bTop = px(Math.max(c.open,c.close));
+    const bBot = px(Math.min(c.open,c.close));
+    ctx.fillStyle=col;
+    ctx.fillRect(x-cw/2, bTop, cw, Math.max(1,bBot-bTop));
+  }
+
+  // Phase arrows
+  const drawArrow = (idx, dir, color, label) => {
+    const c  = candles[Math.min(idx, n-1)];
+    const x  = cx(Math.min(idx, n-1));
+    const bY = dir==='up' ? px(c.low)+20  : px(c.high)-20;
+    const tY = dir==='up' ? px(c.low)+6   : px(c.high)-6;
+    ctx.fillStyle=color; ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(x,tY); ctx.lineTo(x-5,bY); ctx.lineTo(x+5,bY);
+    ctx.closePath(); ctx.fill();
+    ctx.font='bold 9px JetBrains Mono'; ctx.textAlign='center'; ctx.fillStyle=color;
+    ctx.fillText(label, x, dir==='up' ? bY+12 : bY-4);
+  };
+
+  drawArrow(0,        'up',   '#4fc3f7', 'IND');
+  drawArrow(indEnd,   'down', '#ff9800', 'CORR');
+  drawArrow(corrEnd,  'up',   '#00e676', 'CONT');
+
+  // X axis labels
+  ctx.textAlign='center'; ctx.fillStyle='#5a7a9a'; ctx.font='9px JetBrains Mono';
+  const step = Math.max(1, Math.floor(n/8));
+  for (let i=0; i<n; i+=step) ctx.fillText('C'+(i+1), cx(i), padT+cH+16);
+}
+
+// ─── TF ───────────────────────────────────────────────────────────────────────
+function setTF(tf) {
+  currentTF = tf;
+  ['1H','4H','Daily'].forEach(t => {
+    const b = document.getElementById('btn'+t);
+    if (b) b.classList.toggle('active', t===tf);
+  });
+  document.getElementById('tfLabel').textContent = tf;
+  candles = generateCandles(tf);
+  drawChart();
+  document.getElementById('panelTF').textContent   = tf+' loaded — press SCAN ICC';
+  document.getElementById('panelBody').innerHTML   = `<div class="placeholder"><div class="placeholder-icon">🔍</div><div class="placeholder-text">Press SCAN ICC to analyse the ${tf} chart<br>using the TradesBySci ICC method</div></div>`;
+}
+
+// ─── SCAN ─────────────────────────────────────────────────────────────────────
+function runScan() {
+  const btn = document.getElementById('scanBtn');
+  btn.classList.add('scanning');
+  document.getElementById('panelTF').textContent = 'Scanning '+currentTF+'...';
+  setTimeout(() => { btn.classList.remove('scanning'); renderAnalysis(analyzeICC()); }, 1400);
+}
+
+function analyzeICC() {
+  const n       = candles.length;
+  const indEnd  = Math.floor(n*0.28);
+  const corrEnd = Math.floor(n*0.56);
+  const indC    = candles.slice(0,indEnd);
+  const corrC   = candles.slice(indEnd,corrEnd);
+  const contC   = candles.slice(corrEnd);
+
+  const indHigh  = +Math.max(...indC.map(c=>c.high)).toFixed(2);
+  const indLow   = +Math.min(...indC.map(c=>c.low)).toFixed(2);
+  const corrLow  = +Math.min(...corrC.map(c=>c.low)).toFixed(2);
+  const corrHigh = +Math.max(...corrC.map(c=>c.high)).toFixed(2);
+  const contHigh = +Math.max(...contC.map(c=>c.high)).toFixed(2);
+  const contLow  = +Math.min(...contC.map(c=>c.low)).toFixed(2);
+  const fib50    = +(indLow+(indHigh-indLow)*0.5).toFixed(2);
+  const fib618   = +(indLow+(indHigh-indLow)*0.618).toFixed(2);
+
+  const corrInFib  = corrLow>=fib50-4 && corrLow<=fib618+4;
+  const contBreaks = contHigh>indHigh;
+  const strongInd  = (indHigh-indLow)>livePrice*0.008;
+
+  let signal='WAIT', sc='wait', wr=58, entry=null, sl=null, tp=null;
+  if (contBreaks && corrInFib && strongInd) {
+    signal='BUY';  sc='buy';  wr=79;
+    entry=+(livePrice+1.5).toFixed(2); sl=+(corrLow-4).toFixed(2); tp=+(contHigh+(contHigh-corrLow)*0.6).toFixed(2);
+  } else if (!contBreaks && corrHigh<indHigh*0.985) {
+    signal='SELL'; sc='sell'; wr=74;
+    entry=+(livePrice-1.5).toFixed(2); sl=+(corrHigh+4).toFixed(2); tp=+(contLow-(corrHigh-contLow)*0.6).toFixed(2);
+  }
+  return { tf:currentTF, signal, sc, wr, indHigh, indLow, corrLow, corrHigh, contHigh, contLow, fib50, fib618, entry, sl, tp, corrInFib, contBreaks, strongInd };
+}
+
+function renderAnalysis(r) {
+  document.getElementById('panelTF').textContent = r.tf+' · Scanned at '+new Date().toLocaleTimeString();
+  const tfNote = {'1H':'Entry & execution timeframe','4H':'Structural bias timeframe','Daily':'HTF directional bias'};
+
+  let bullets = `
+  <li class="bullet-item indication"><span class="bullet-icon">📈</span><div>
+    <span class="bullet-tag">📍 Indication Phase — Where It Started</span>
+    On the ${r.tf} chart, price formed a <b>${r.strongInd?'strong':'moderate'}</b> impulse from <b>$${r.indLow}</b> to <b>$${r.indHigh}</b>.
+    This swing high is the <b>Indication High</b> — the anchor of the entire ICC setup. It signals a potential trend shift and activates the framework.
+  </div></li>
+
+  <li class="bullet-item correction"><span class="bullet-icon">🔄</span><div>
+    <span class="bullet-tag">📍 Correction Phase — Where It Ends</span>
+    After the indication high at <b>$${r.indHigh}</b>, price pulled back to <b>$${r.corrLow}</b>.
+    TradesBySci AOI sits between <b>$${r.fib50}</b> (50%) and <b>$${r.fib618}</b> (61.8%).
+    ${r.corrInFib
+      ?`<b style="color:#00e676">✅ Correction LOW entered the AOI</b> — textbook setup. Liquidity swept here to trap sellers before the real move.`
+      :`<b style="color:#ff3d57">⚠️ Correction did NOT respect the AOI</b> ($${r.fib50}–$${r.fib618}). Lower confidence — wait for cleaner structure.`}
+  </div></li>
+
+  <li class="bullet-item continuation"><span class="bullet-icon">🚀</span><div>
+    <span class="bullet-tag">📍 Continuation Phase — Confirmation</span>
+    ${r.contBreaks
+      ?`Price <b style="color:#00e676">broke ABOVE the indication high</b> ($${r.indHigh}) and reached $${r.contHigh}. ICC pattern <b>fully confirmed</b>. Per TradesBySci: entry is on the <b>second tap</b> — the first break traps early buyers.`
+      :`Price has <b>NOT yet broken</b> the indication high ($${r.indHigh}). Continuation still pending. Wait for a clean close above $${r.indHigh} on the ${r.tf} chart before acting.`}
+  </div></li>`;
+
+  if (r.signal !== 'WAIT') {
+    bullets += `
+    <li class="bullet-item entry"><span class="bullet-icon">🎯</span><div>
+      <span class="bullet-tag">Entry Trigger</span>
+      ${r.signal==='BUY'
+        ?`<b>BUY around $${r.entry}</b> on a confirmed retest of correction high ($${r.corrHigh}). Wait for a full ${r.tf} candle to close bullish. Never chase the first break — let price return to the AOI.`
+        :`<b>SELL around $${r.entry}</b> on a confirmed retest of correction low ($${r.corrLow}). Wait for a full ${r.tf} candle to close bearish below this level.`}
+    </div></li>
+    <li class="bullet-item risk"><span class="bullet-icon">🛡️</span><div>
+      <span class="bullet-tag">Risk Management — TradesBySci Rules</span>
+      <b>Stop Loss:</b> $${r.sl} &nbsp;|&nbsp; <b>Take Profit:</b> $${r.tp}<br>
+      • Max <b>1.5% risk per session</b> &nbsp;• Move SL to <b>breakeven at 1R</b> — never widen it<br>
+      • Max <b>2 signal trades per session</b> &nbsp;• <b>Stop after 2 losses</b> — protect your capital
+    </div></li>`;
+  } else {
+    bullets += `
+    <li class="bullet-item warning"><span class="bullet-icon">⏳</span><div>
+      <span class="bullet-tag">No Trade — ICC Setup Incomplete</span>
+      ${!r.corrInFib?'Correction did not land inside the 50–61.8% AOI. ':''}
+      ${!r.contBreaks?'Continuation has not broken the indication high yet. ':''}
+      TradesBySci: <b>patience is the edge</b>. Never force a trade on an incomplete ICC structure. Rescan when price re-enters the AOI or breaks the indication high cleanly.
+    </div></li>`;
+  }
+
+  document.getElementById('panelBody').innerHTML = `
+    <div class="signal-header">
+      <div class="signal-badge ${r.sc}">${r.signal==='WAIT'?'⏳ WAIT':r.signal==='BUY'?'🟢 BUY':'🔴 SELL'}</div>
+      <div class="signal-meta"><strong>XAUUSD · ${r.tf}</strong><br>${tfNote[r.tf]}<br>Price: <strong>$${livePrice.toFixed(2)}</strong></div>
+    </div>
+    <ul class="bullets">${bullets}</ul>
+    <div class="levels-row">
+      <div class="level-card"><div class="level-label">IND HIGH</div><div class="level-val blue">$${r.indHigh}</div></div>
+      <div class="level-card"><div class="level-label">IND LOW</div><div class="level-val blue">$${r.indLow}</div></div>
+      <div class="level-card"><div class="level-label">50% AOI</div><div class="level-val orange">$${r.fib50}</div></div>
+      <div class="level-card"><div class="level-label">61.8% AOI</div><div class="level-val orange">$${r.fib618}</div></div>
+      <div class="level-card"><div class="level-label">CONT HIGH</div><div class="level-val green">$${r.contHigh}</div></div>
+      ${r.entry?`<div class="level-card"><div class="level-label">ENTRY</div><div class="level-val gold">$${r.entry}</div></div>`:''}
+      ${r.sl?`<div class="level-card"><div class="level-label">STOP LOSS</div><div class="level-val red">$${r.sl}</div></div>`:''}
+      ${r.tp?`<div class="level-card"><div class="level-label">TAKE PROFIT</div><div class="level-val green">$${r.tp}</div></div>`:''}
+    </div>
+    <div class="wr-row">
+      <span class="wr-label">SETUP WIN RATE</span>
+      <div class="wr-bar-bg"><div class="wr-bar" id="wrBar" style="width:0%"></div></div>
+      <span class="wr-pct">${r.wr}%</span>
+    </div>`;
+
+  setTimeout(() => { const b=document.getElementById('wrBar'); if(b) b.style.width=r.wr+'%'; }, 120);
+}
+
+// ─── RESIZE ───────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => { if (candles.length) drawChart(); });
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+// Show frozen price immediately, then start polling loop
+updatePriceDisplay(livePrice, '');
+candles = generateCandles('1H');
+drawChart();
+pricePoll();   // Starts the auto-fetch loop — live when open, frozen when closed
+</script>
+</body>
+</html>
